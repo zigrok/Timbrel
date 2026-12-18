@@ -15,6 +15,10 @@
     "prelude": [
       {"clip":"glass","gainFrom":"energy","gain":[0,0.82,0.5,0.63,1,0.23],"pitchFrom":"energy","pitch":[0,0,1,0]},
       {"clip":"pulse","gainFrom":"energy","gain":[0,0,0.5,0.36,1,0.74],"pitchFrom":"energy","pitch":[0,0,1,0]}
+    ],
+    "gymnopedie": [
+      {"clip":"haze","gainFrom":"energy","gain":[0,0.82,0.5,0.63,1,0.23],"pitchFrom":"energy","pitch":[0,0,1,0]},
+      {"clip":"prism","gainFrom":"energy","gain":[0,0,0.5,0.36,1,0.74],"pitchFrom":"energy","pitch":[0,0,1,0]}
     ]
   }
 }

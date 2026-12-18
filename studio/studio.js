@@ -3,6 +3,18 @@ const $ = id => document.getElementById(id);
 let bank, ctx, master, meter, buffers, data, scene, previous=-1, choice=-1, style=2;
 const tracks = new Map(), active = new Set(), hits=[], muted=new Set();
 const state = {}, controls={};
+let piece='prelude';
+const bach=$('credit').textContent;
+function setPiece(i) {
+  const playing=$('music').matches('[aria-pressed=true]');
+  if(playing)toggle('music',false);
+  piece=i?'gymnopedie':'prelude';
+  $('credit').textContent=i?'Erik Satie · Gymnopédie No. 1. Adapted from the 1888 opening. Loop · 72 BPM.':bach;
+  $('tones').firstElementChild.textContent=i?'Haze':'Glass';
+  $('tones').lastElementChild.textContent=i?'Prism':'Pulse';
+  if(playing)toggle('music',true);
+}
+tabs('pieces',setPiece);
 function select(id, index) {
   [...$(id).children].forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
 }
@@ -68,7 +80,7 @@ function retire(v){
   v.s.stop(ctx.currentTime+.08);
 }
 function toggle(key,on){
-  const name=key==='music'?'prelude':'contact', b=$(key);
+  const name=key==='music'?piece:'contact', b=$(key);
   if(on===b.matches('[aria-pressed=true]'))return;
   const when=ctx.currentTime+.02;
   for(const l of bank[name]){
@@ -129,7 +141,7 @@ function draw(){
 draw();
 $('stop').onclick=stop;
 $('reset').onclick=()=>{
-  stop();style=2;choice=-1;muted.clear();
+  stop();select('pieces',0);setPiece(0);style=2;choice=-1;muted.clear();
   for(const b of $('layers').children)b.setAttribute('aria-pressed',true);
   select('types',2);select('hits',0);select('tones',1);
   for(const [key,x] of Object.entries({pressure:.67,speed:.48,force:.85,energy:.5,volume:.52}))value(key,x);

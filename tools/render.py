@@ -129,9 +129,36 @@ def prelude():
     return dict(glass=glass, pulse=pulse)
 
 
+def gymnopedie():
+    """Opening of Satie's first Gymnopédie (1888), shortened to ten bars."""
+    beat = 36750  # 72 BPM
+    size = beat * 30
+    haze, prism = np.zeros(size), np.zeros(size)
+
+    def note(at, midi, beats, weight):
+        t = time(beats * beat / RATE + 2.1)
+        ph = TAU * 440 * 2**((midi - 69) / 12) * t
+        ix = (at * beat + np.arange(len(t))) % size
+        env = weight * np.exp(-np.maximum(t - beats * beat / RATE, 0) * 3.1)
+        env *= np.minimum(1, (t[-1] - t) * 8)
+        soft = (.62 * np.sin(ph) + .25 * np.sin(ph * 1.002) + .13 * np.sin(2 * ph))
+        bright = np.sin(ph + 1.85 * np.sin(2 * ph) * np.exp(-t * 4)) + .23 * np.sin(ph*3.002)
+        haze[ix] += soft * env * (1-np.exp(-t*11)) * np.exp(-t*.47)
+        prism[ix] += bright * env * (1-np.exp(-t*170)) * (.72+.28*np.cos(TAU*t*2*RATE/beat)) * np.exp(-t*.86)
+
+    for bar in range(10):
+        root, chord = (43, (59, 62, 66)) if bar%2 == 0 else (38, (57, 61, 66))
+        note(3*bar, root, 2.7, .85)
+        for pitch in chord:
+            note(3*bar+1, pitch, 1.85, .29)
+    for i, pitch in enumerate([78, 81, 79, 78, 73, 71, 73, 74, 69]):
+        note(13+i, pitch, 4 if i == 8 else 1, .58)
+    return dict(haze=haze, prism=prism)
+
+
 def main():
     OUT.mkdir(exist_ok=True)
-    sounds = {**contact(), **{'hit'+str(i): impact(5752+i) for i in range(1,5)}, **prelude()}
+    sounds = {**contact(), **{'hit'+str(i): impact(5752+i) for i in range(1,5)}, **prelude(), **gymnopedie()}
     clips = {l['clip'] for event in json.loads((ROOT/'bank.json').read_text())['events'].values() for l in event}
     assert set(sounds) == clips
     report = {}

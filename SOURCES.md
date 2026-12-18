@@ -20,3 +20,10 @@ development tools. The runtime has no dependency on their binaries.
 Generated files have SHA-256 checksums in studio/audio/manifest.json.
 Regenerate in one environment for byte comparisons. Compare decoded signal
 properties across machines because floating-point libraries can differ.
+
+Haze and Prism adapt the opening of Erik Satie's *Gymnopédie No. 1*,
+published in Paris in 1888. See the [historical scores and first publication
+record](https://imslp.org/wiki/3_Gymnop%C3%A9dies_(Satie,_Erik)).
+These public-domain score renderings use a condensed ten-bar form,
+adjusted sustains, a 72 BPM tempo and two synthesized timbres. No third-party
+recording, modern arrangement or typeset edition is included.

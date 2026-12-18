@@ -21,7 +21,7 @@ python tools/serve.py
 Open http://127.0.0.1:18473/ and tap Play scene. The local server exposes
 only studio assets. Playback starts with a user gesture. Adjust contact
 pressure and speed, mute individual layers, test four impact variations,
-or blend the two synchronized keyboard timbres. Reset restores defaults.
+or select Bach or Satie and blend the synchronized keyboard timbres. Reset restores defaults.
 
 ## Use the runtime
 
