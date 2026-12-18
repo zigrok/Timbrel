@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11151b">
+<title>Timbrel · Listening room</title>
+<link rel="stylesheet" href="style.css">
+<header><div><svg viewBox="0 0 40 36" width="38" height="34" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M3 14v8m8-15v22M19 3v30M27 9v18m8-14v10"/></svg>Timbrel</div><small>STUDIO &nbsp; / &nbsp; 01</small></header>
+<main>
+<section class="scope">
+<div class="row"><small id="status" role="status">LOADING BANK</small><button class="link" id="reset">Reset ↺</button></div>
+<canvas aria-label="Live mix waveform"></canvas>
+<div class="row"><button id="demo" class="main" disabled>▶ &nbsp; Play scene</button><button id="stop">■ &nbsp; Stop all</button></div>
+<p id="info">10 seconds · Approach, wall contact, impact, release</p>
+</section>
+<div class="grid">
+<section>
+<div class="row"><h2>Grind</h2><button class="switch" id="grind" aria-pressed="false" disabled>▶ Listen</button></div>
+<p>Mix the surface and drag pressure while it plays.</p>
+<div class="tabs" id="types"><button>Rail</button><button>Arc</button><button aria-pressed="true">Hybrid</button></div>
+<div id="contact"></div>
+<div id="layers"></div>
+</section>
+<section>
+<div class="row"><h2>Crash</h2><button class="strike" id="hit" disabled>✦ &nbsp; Impact</button></div>
+<p id="last">Trigger four variations without a direct repeat.</p>
+<div id="impact"></div>
+<div class="tabs" id="hits"><button aria-pressed="true">Auto</button><button>01</button><button>02</button><button>03</button><button>04</button></div>
+</section>
+<section class="score">
+<div class="row"><h2>Soundtrack</h2><button class="switch" id="music" aria-pressed="false" disabled>▶ Listen</button></div>
+<p>Crossfade two synchronized synth performances.</p>
+<div class="tabs" id="tones"><button>Glass</button><button aria-pressed="true">Blend</button><button>Pulse</button></div>
+<div id="prelude"></div>
+<p>J. S. Bach · Prelude in C major, BWV 846, bars 1–11. Adapted from the 1866 Bach-Gesellschaft edition. Loop · 105 BPM.</p>
+</section>
+</div>
+<section id="output"></section>
+<footer>Headphones recommended at low volume. On iPhone, turn silent mode off if needed. Sound stays in your browser.</footer>
+</main>
+<script src="studio.js" defer></script>
+</html>

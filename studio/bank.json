@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "events": {
+    "contact": [
+      {"clip":"rail","gainFrom":"pressure","gain":[0,0,0.09,0.31,0.6,0.56,1,0.63],"pitchFrom":"speed","pitch":[0,-0.29,1,0.24]},
+      {"clip":"arc","gainFrom":"pressure","gain":[0,0,0.25,0.06,0.8,0.44,1,0.62],"pitchFrom":"speed","pitch":[0,-0.22,1,0.14]},
+      {"clip":"spray","gainFrom":"pressure","gain":[0,0,0.38,0.03,1,0.44],"pitchFrom":"speed","pitch":[0,-0.25,1,0.17]}
+    ],
+    "impact": [
+      {"clip":"hit1","gainFrom":"force","gain":[0,0.24,1,0.86],"pitchFrom":"force","pitch":[0,0.18,1,-0.07]},
+      {"clip":"hit2","gainFrom":"force","gain":[0,0.24,1,0.86],"pitchFrom":"force","pitch":[0,0.21,1,-0.06]},
+      {"clip":"hit3","gainFrom":"force","gain":[0,0.24,1,0.86],"pitchFrom":"force","pitch":[0,0.14,1,-0.09]},
+      {"clip":"hit4","gainFrom":"force","gain":[0,0.24,1,0.86],"pitchFrom":"force","pitch":[0,0.16,1,-0.04]}
+    ],
+    "prelude": [
+      {"clip":"glass","gainFrom":"energy","gain":[0,0.82,0.5,0.63,1,0.23],"pitchFrom":"energy","pitch":[0,0,1,0]},
+      {"clip":"pulse","gainFrom":"energy","gain":[0,0,0.5,0.36,1,0.74],"pitchFrom":"energy","pitch":[0,0,1,0]}
+    ]
+  }
+}
