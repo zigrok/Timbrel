@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 let bank, ctx, master, meter, buffers, data, scene, previous=-1, choice=-1, style=2;
 const tracks = new Map(), active = new Set(), hits=[], muted=new Set();
 const state = {}, controls={};
+let pending=0;
 let piece='prelude';
 const bach=$('credit').textContent;
 function setPiece(i) {
@@ -99,6 +100,7 @@ function strike(){
   $('last').textContent='Playing take 0'+(i+1)+' · '+Math.round(state.force*100)+'% force';
 }
 function statusText(){
+  if(pending){$('status').textContent='LOADING · '+pending+' LEFT';return}
   $('status').textContent=scene?'SCENE  /  LIVE':tracks.size?'MIX  /  LIVE':'READY  /  44.1 kHz';
 }
 function stop(){
@@ -162,11 +164,12 @@ async function init(){
       b.setAttribute('aria-pressed',!muted.has(l.clip));update()};
     $('layers').append(b);
   }
-  const files=await Promise.all(Object.values(bank).flat().map(async l=>[l.clip,await (await get('audio/'+l.clip+'.wav')).arrayBuffer()]));
+  const layers=Object.values(bank).flat();
+  pending=layers.length;
+  statusText();
   const offline=new OfflineAudioContext(1,1,44100);
-  buffers=Object.fromEntries(await Promise.all(files.map(async ([id,bytes])=>[id,await offline.decodeAudioData(bytes)])));
+  buffers={};
   for(const id of ['music','grind','hit','demo']){
-    $(id).disabled=false;
     $(id).onclick=async()=>{
       if(!ctx){
         ctx=new AudioContext();master=ctx.createGain();meter=ctx.createAnalyser();meter.fftSize=512;
@@ -178,6 +181,21 @@ async function init(){
       if(id==='demo')demo();else if(id==='hit')strike();else toggle(id,!$(id).matches('[aria-pressed=true]'));
     };
   }
+  const ready=name=>bank[name].every(l=>buffers[l.clip]);
+  let failures=0;
+  await Promise.all(layers.map(async l=>{
+    try {
+      const bytes=await (await get('audio/'+l.clip+'.wav')).arrayBuffer();
+      buffers[l.clip]=await offline.decodeAudioData(bytes);
+    } catch { failures++; }
+    pending--;
+    $('grind').disabled=!ready('contact');
+    $('hit').disabled=!ready('impact');
+    $('music').disabled=!ready('prelude')||!ready('gymnopedie');
+    $('demo').disabled=!!pending||!!failures;
+    statusText();
+  }));
+  if(failures)throw Error('Incomplete bank');
   statusText();
 }
 init().catch(()=>{$('status').textContent='LOAD FAILED · RELOAD'});
