@@ -47,3 +47,19 @@ when to start a synchronized group and how to release resources. VoicePool
 selects a bounded slot and a variation index for one-shot playback.
 
 [Feature comparisons and roadmap](FEATURES.md) · [Sound credits](SOURCES.md)
+
+### Mixing and limits
+
+Use one `MixBus` per group. Save its `Target`, call `Recall(new BusSnapshot(.4f), .1f)`,
+advance in seconds and multiply each voice by the current `Gain`. A new recall
+starts at the current interpolated gain. The host owns routing and output.
+
+Call `VoiceBudget.TryAcquire(priority, out var lease)` on the mixer owner thread.
+On success replace the source in `lease.Slot`. Higher numbers win. Enqueue
+completion on the owner thread and call `Release(lease)` with the original token.
+Active, peak, stolen and rejected counters describe admission, not device output.
+
+In Studio expand a contact layer to edit its gain points. Save and recall one
+preset per browser origin. Defaults restores the bank without deleting that
+preset. The live readout shows active web sources and a sampled post-compressor
+peak. It is not a true-peak loudness measurement.

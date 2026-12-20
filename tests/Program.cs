@@ -58,3 +58,23 @@ long bytes=GC.GetAllocatedBytesForCurrentThread()-start;
 Array.Sort(samples);
 Console.WriteLine($"100k updates, ns per update in batches of 100: median {samples[500]}, p95 {samples[950]}, worst {samples[^1]}, allocated {bytes} B");
 Check(bytes==0,"allocation");
+
+var bus = new MixBus();
+var full = bus.Target;
+bus.Recall(new(.7f, true), .5f);
+bus.Advance(.25f);
+Check(bus.Gain == .5f, "mute fade");
+bus.Recall(full, .125f);
+bus.Advance(1);
+Check(bus.Gain == 1, "retarget");
+try { bus.Recall(new(float.NaN)); throw new Exception("accepted invalid bus"); }
+catch (ArgumentOutOfRangeException) {}
+var budget = new VoiceBudget(2);
+Check(budget.TryAcquire(3, out var lead), "lead");
+Check(budget.TryAcquire(1, out var old), "background");
+Check(!budget.TryAcquire(0, out _), "reject");
+Check(budget.TryAcquire(3, out var next) && next.Slot == old.Slot, "steal");
+Check(!budget.Release(old) && !budget.Release(default), "stale callback");
+Check(budget.TryAcquire(3, out var last) && last.Slot == lead.Slot, "age");
+Check(budget.Release(last) && budget.Release(next) && budget.Active == 0 &&
+      budget.Peak == 2 && budget.Stolen == 2 && budget.Rejected == 1, "meters");

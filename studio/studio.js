@@ -130,7 +130,13 @@ const canvas=document.querySelector('canvas'),pen=canvas.getContext('2d');
 function draw(){
   if(!document.hidden){
     const w=canvas.width=canvas.clientWidth*2,h=canvas.height=canvas.clientHeight*2;
-    if(meter)meter.getByteTimeDomainData(data);
+    if(meter){
+      meter.getByteTimeDomainData(data);
+      let peak=0;
+      for(const sample of data)peak=Math.max(peak,Math.abs(sample-128)/128);
+      const label=active.size+' voices · '+(peak? (20*Math.log10(peak)).toFixed(1):'−∞')+' dBFS';
+      if($('levels').textContent!==label)$('levels').textContent=label;
+    }
     for(let i=0;i<120;i++){
       const v=active.size?Math.abs(data[i*4]-128)/90:.055+Math.abs(Math.sin(i*.16)*Math.cos(i*.045))*.36;
       const height=Math.max(4,Math.min(.96,v)*h);
@@ -155,8 +161,55 @@ async function get(path){
   if(!r.ok)throw Error(path);
   return r;
 }
+function editCurves(layers){
+  const original=layers.map(l=>l.gain.slice());
+  const key='timbrel.contact.v1.'+JSON.stringify(layers.map(l=>l.clip));
+  function show(){
+    $('points').replaceChildren();
+    for(const layer of layers){
+      const group=document.createElement('details'), title=document.createElement('summary');
+      title.textContent=layer.clip.toUpperCase();
+      group.append(title);
+      for(let i=1;i<layer.gain.length;i+=2){
+        const label=document.createElement('label'), slider=document.createElement('input');
+        const out=document.createElement('output');
+        slider.type='range'; slider.min=0; slider.max=100;
+        slider.id='gain-'+layer.clip+'-'+i; label.htmlFor=slider.id;
+        label.textContent=Math.round(layer.gain[i-1]*100)+'% pressure';
+        slider.value=Math.round(layer.gain[i]*100); out.value=slider.value+'%';
+        slider.oninput=()=>{
+          layer.gain[i]=Number(slider.value)/100;
+          out.value=slider.value+'%'; update();
+          $('curveStatus').textContent='Unsaved changes';
+        };
+        label.append(out); group.append(label,slider);
+      }
+      $('points').append(group);
+    }
+  }
+  function apply(points){
+    if(!Array.isArray(points)||points.length!==original.length||
+       !points.every((a,j)=>Array.isArray(a)&&a.length===original[j].length&&
+       a.every((v,i)=>Number.isFinite(v)&&(i%2?v>=0&&v<=1:v===original[j][i]))))
+      throw Error('Invalid preset');
+    layers.forEach((l,i)=>l.gain=points[i].slice());
+    show(); update();
+  }
+  $('saveCurve').onclick=()=>{
+    try{localStorage.setItem(key,JSON.stringify(layers.map(l=>l.gain)));
+      $('curveStatus').textContent='Saved on this device';}
+    catch{$('curveStatus').textContent='Storage unavailable';}
+  };
+  $('loadCurve').onclick=()=>{
+    try{apply(JSON.parse(localStorage.getItem(key))); $('curveStatus').textContent='Preset restored';}
+    catch{$('curveStatus').textContent='No compatible preset';}
+  };
+  $('defaults').onclick=()=>{apply(original);$('curveStatus').textContent='Default curves restored';};
+  show();
+}
 async function init(){
   bank=(await (await get('bank.json')).json()).events;
+  editCurves(bank.contact);
   for(const l of bank.contact){
     const b=document.createElement('button');
     b.textContent=l.clip.toUpperCase();b.setAttribute('aria-pressed',true);

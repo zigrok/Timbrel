@@ -8,12 +8,12 @@ a feature. Update this table and the regression suite together.
 | --- | --- | --- | --- | --- | --- |
 | Game parameters and curves | Linear interpolation, gain and pitch | Y | Y | Y | 0.2 nonlinear and labeled controls |
 | Concurrent emitters | Isolated event state | Y | Y | ? | 0.2 listener transforms |
-| Voice limits | Fixed slots and no immediate repeats | Y | Y | ? | 0.2 priorities and stealing tests |
-| Layer blending | Host mixes curve outputs | Y | Y | ? | 0.2 persistent buses and snapshots |
+| Voice limits | Fixed slots, priority admission, oldest tie break and generation-safe release | Y | Y | ? | Host completion adapters |
+| Layer blending | Host mixes curve outputs with linear bus fades and snapshots | Y | Y | ? | Bus routing and serialization |
 | Adaptive score | Shared playhead in the web demo | Y | Y | ? | 0.3 beat clock, markers and transitions |
 | Spatial audio | Host responsibility | Y | Y | Y | 0.3 distance, panning, occlusion |
-| Visual authoring | Mobile web audition and live controls | Y | Y | ? | 0.2 curve editing and saved recipes |
-| Runtime profiling | CPU and allocation check only | Y | Y | ? | 0.3 live meters and timeline |
+| Visual authoring | Mobile web audition, live contact curve editing and local presets | Y | Y | ? | Portable recipes |
+| Runtime profiling | CPU and allocation check, voice counters and web peak display | Y | Y | ? | 0.3 live meters and timeline |
 | Streaming and compression | No | Y | Y | ? | Later, decoder and memory budgets |
 
 References for periodic review:
