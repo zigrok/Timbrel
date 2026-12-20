@@ -78,3 +78,5 @@ Check(!budget.Release(old) && !budget.Release(default), "stale callback");
 Check(budget.TryAcquire(3, out var last) && last.Slot == lead.Slot, "age");
 Check(budget.Release(last) && budget.Release(next) && budget.Active == 0 &&
       budget.Peak == 2 && budget.Stolen == 2 && budget.Rejected == 1, "meters");
+
+ScoreChecks.Run();

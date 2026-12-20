@@ -63,3 +63,32 @@ In Studio expand a contact layer to edit its gain points. Save and recall one
 preset per browser origin. Defaults restores the bank without deleting that
 preset. The live readout shows active web sources and a sampled post-compressor
 peak. It is not a true-peak loudness measurement.
+
+## AdaptiveScore
+
+Pass a UTF-8 JSON manifest stream and a separate seekable raw PCM stream to
+`new AdaptiveScore(manifest, samples)`. Keep the samples open until playback
+ends. The host owns disposal and serialization of calls. Use a buffered
+producer for slow storage. The mixer pulls at most 1,024 frames per lane
+at a time, with two blocks during a crossfade. It does synchronous reads.
+
+```json
+{"version":1,"rate":32000,"frames":60000,"framesPerBeat":15000,"meter":4,
+ "fadeFrames":640,
+ "layers":[{"name":"pulse","control":"energy","min":0.2,"max":1,"pan":0}],
+ "sections":[{"name":"start","start":0,"beats":4,"quantize":4,"accent":-1,"gains":[1]}]}
+```
+
+Store one signed 16-bit little-endian sample per layer per frame, in layer
+order. Use 1–16 lanes. Tempo is 60 × rate / framesPerBeat. Use an integral
+beat length and align the source to this grid. Each named section loops
+its beat range from a zero-based start. Prepare seamless endpoints and
+leave headroom at maximum combined gain. An accent index plays that lane
+only during the first beat on entry. Set −1 for no accent.
+
+Call `Set("energy", value)` with normalized values and `Request("start")`
+to select a section on the next beat (quantize 1) or bar (quantize meter).
+Gains follow a 60 ms exponential envelope. Render into interleaved stereo
+PCM16 blocks with `Render(span)`. Queue these at SampleRate, freeze pulls
+and device together to pause, flush the device before Reset. Frame counts
+produced samples, so account for the host's queued latency.

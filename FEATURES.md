@@ -10,11 +10,11 @@ a feature. Update this table and the regression suite together.
 | Concurrent emitters | Isolated event state | Y | Y | ? | 0.2 listener transforms |
 | Voice limits | Fixed slots, priority admission, oldest tie break and generation-safe release | Y | Y | ? | Host completion adapters |
 | Layer blending | Host mixes curve outputs with linear bus fades and snapshots | Y | Y | ? | Bus routing and serialization |
-| Adaptive score | Shared playhead in the web demo | Y | Y | ? | 0.3 beat clock, markers and transitions |
+| Adaptive score | Shared PCM clock, beat or bar transitions, section loops and accents | Y | Y | ? | Tempo maps |
 | Spatial audio | Host responsibility | Y | Y | Y | 0.3 distance, panning, occlusion |
 | Visual authoring | Mobile web audition, live contact curve editing and local presets | Y | Y | ? | Portable recipes |
 | Runtime profiling | CPU and allocation check, voice counters and web peak display | Y | Y | ? | 0.3 live meters and timeline |
-| Streaming and compression | No | Y | Y | ? | Later, decoder and memory budgets |
+| Streaming and compression | Seekable interleaved PCM, bounded scratch buffers | Y | Y | ? | Later, decoder and memory budgets |
 
 References for periodic review:
 [FMOD parameters](https://www.fmod.com/docs/tutorials/parameters.html),
