@@ -80,3 +80,4 @@ Check(budget.Release(last) && budget.Release(next) && budget.Active == 0 &&
       budget.Peak == 2 && budget.Stolen == 2 && budget.Rejected == 1, "meters");
 
 ScoreChecks.Run();
+ReleaseChecks.Run();

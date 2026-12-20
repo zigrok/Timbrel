@@ -92,3 +92,28 @@ Gains follow a 60 ms exponential envelope. Render into interleaved stereo
 PCM16 blocks with `Render(span)`. Queue these at SampleRate, freeze pulls
 and device together to pause, flush the device before Reset. Frame counts
 produced samples, so account for the host's queued latency.
+
+### Sustained transitions
+
+A v1 bank may opt into a different transition algorithm with a root
+`release` object. The default linear crossfade still applies to older banks.
+For example, a single layer in a single section could use
+
+```json
+{"attack":[0.75],"level":[0.9],"duck":[0.5],"send":[0.35],
+ "entry":[[0.2]],"bed":[0.45],"tones":[[60,0.025]]}
+```
+
+The first four arrays follow lane order. Attack is in beats (0.01–16).
+Level, exit attenuation and echo send are fractions. Entry gives the
+initial gain fraction per section and lane. Bed gives a per-section
+sustain multiplier from 0 to 2. Each optional tone is an integer cycle
+count over two beats and a peak amplitude up to 0.25. Use an empty tone
+array for echoes alone. Include all fields and leave room for the returns.
+
+An incoming section plays from its own first frame. A filtered stereo echo
+at ¾ and 1¼ beats carries tonal tails across changes. Leave percussive
+sends at zero to avoid retriggers. For scripted playback call
+`Anticipate(absoluteBeat)` ahead of a known transition, then Request at
+the boundary. Clear unused hints with null. For live playback Request
+uses the time left before its quantized boundary. Reset clears all tails.

@@ -5,7 +5,7 @@ namespace Timbrel;
 
 /// <summary>Single-owner, pull-based score. The caller owns both input streams.
 /// Render complete stereo frames on one thread. Pause by suspending pulls.</summary>
-public sealed class AdaptiveScore
+public sealed partial class AdaptiveScore
 {
     private sealed record Layer(string Name, int Control, float Min, float Max, float Left, float Right);
     private sealed record Section(string Name, long Start, long Length, int Quantum, float[] Gains, int Accent);
@@ -17,6 +17,8 @@ public sealed class AdaptiveScore
     private readonly short[] current, outgoing;
     private readonly int fade;
     private readonly float slew;
+    private readonly ReleaseMixer? release;
+    private long anticipate = long.MaxValue;
     private int active, requested, previous, remaining;
     private long position, prior, due, entered;
     public int SampleRate { get; }
@@ -84,6 +86,8 @@ public sealed class AdaptiveScore
         current = new short[1024 * layers.Length];
         outgoing = new short[current.Length];
         slew = 1 - MathF.Exp(-1f / (.06f * SampleRate));
+        if (root.TryGetProperty("release", out var profile))
+            release = new ReleaseMixer(this, profile);
         Reset();
     }
 
@@ -91,6 +95,8 @@ public sealed class AdaptiveScore
     {
         Frame = entered = position = prior = due = 0;
         previous = active = requested = remaining = 0;
+        release?.Reset();
+        anticipate = long.MaxValue;
         Array.Clear(values);
         Array.Clear(gains);
     }
@@ -117,6 +123,14 @@ public sealed class AdaptiveScore
         throw new ArgumentException("Unknown marker", nameof(marker));
     }
 
+    /// <summary>Optional absolute beat of the next known change. Only shapes the exit,
+    /// never changes the requested marker. Pass null to cancel the hint.</summary>
+    public void Anticipate(long? beat)
+    {
+        if (beat < 0) throw new ArgumentOutOfRangeException(nameof(beat));
+        anticipate = beat.HasValue ? checked(beat.Value * FramesPerBeat) : long.MaxValue;
+    }
+
     private void Read(short[] block, long start, int count)
     {
         long offset = start * layers.Length * 2;
@@ -136,7 +150,8 @@ public sealed class AdaptiveScore
                 active = requested;
                 entered = Frame;
                 position = 0;
-                remaining = Frame == 0 ? 0 : fade;
+                remaining = Frame == 0 || release != null ? 0 : fade;
+                release?.Enter();
             }
             var section = sections[active];
             var old = sections[previous];
@@ -148,7 +163,11 @@ public sealed class AdaptiveScore
                 Read(outgoing, old.Start + prior, n);
             }
             Read(current, section.Start + position, n);
-            for (int j = 0, k = 0; j < n; j++)
+            if (release != null)
+            {
+                release.Mix(this, stereo, n);
+            }
+            else for (int j = 0, k = 0; j < n; j++)
             {
                 float left = 0, right = 0;
                 float blend = (float)remaining / fade;
