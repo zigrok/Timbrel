@@ -7,12 +7,17 @@ public sealed partial class AdaptiveScore
     // Only tonal sends persist across sections. Never pull another onset from the old loop.
     private sealed class ReleaseMixer
     {
-        private readonly record struct Voice(double Attack, double Level, double Duck, double Send,
-            double Left, double Right, int Control, double Min, double Range);
+        private readonly struct Voice(double attack, double level, double duck, double send,
+            double left, double right, int control, double min, double range)
+        {
+            public readonly double Attack = attack, Level = level, Duck = duck, Send = send;
+            public readonly double Left = left, Right = right, Min = min, Range = range;
+            public readonly int Control = control;
+        }
 
         private readonly Voice[] voices;
         private readonly double[][] entry;
-        private readonly double[] bed, targets;
+        private readonly double[] bed, targets, levels;
         private readonly float[] delayL, delayR, tone;
         private readonly double slew, gateRate, bedRate, filter;
         private int l, r, phase;
@@ -38,6 +43,7 @@ public sealed partial class AdaptiveScore
             entry = entries.EnumerateArray().Select(x => Vector(x, n)).ToArray();
             voices = new Voice[n];
             targets = new double[n];
+            levels = new double[n];
             for (int i = 0; i < n; i++)
             {
                 var lane = score.layers[i];
@@ -87,27 +93,33 @@ public sealed partial class AdaptiveScore
             double decay = Math.Exp(-1 / (beat * 1.25));
             double edge = Math.Exp(-score.position / (beat * 1.25));
             double releaseScale = 1 / (beat * 1.6);
+            double bedLevel = bed[score.active];
+            int accent = section.Accent;
+            long age = score.Frame - score.entered;
+            long position = score.position;
             for (int i = 0; i < voices.Length; i++)
             {
                 ref readonly var v = ref voices[i];
+                levels[i] = v.Level * section.Gains[i];
                 targets[i] = v.Min + v.Range * score.values[v.Control];
             }
             for (int j = 0, k = 0; j < count; j++)
             {
-                double tail = Math.Max(0, 1 - (end - j) * releaseScale);
+                double tail = 1 - (end - j) * releaseScale;
+                if (tail < 0) tail = 0;
                 double squared = tail * tail;
                 gate += (Math.Max(squared * (3 - 2 * tail), edge) - gate) * gateRate;
                 edge *= decay;
-                warmth += (bed[score.active] - warmth) * bedRate;
+                warmth += (bedLevel - warmth) * bedRate;
                 double left = 0, right = 0, send = 0;
                 for (int i = 0; i < voices.Length; i++, k++)
                 {
                     ref readonly var v = ref voices[i];
                     gains[i] = (float)(gains[i] + (targets[i] - gains[i]) * slew);
-                    if (i == section.Accent && score.Frame + j - score.entered >= beat) continue;
-                    double u = Math.Min(1, (score.position + j) * v.Attack);
-                    double lift = initial[i] + (1 - initial[i]) * u * u * (3 - 2 * u);
-                    double sample = data[k] * (double)section.Gains[i] * gains[i] * v.Level * lift * (1 - squared * v.Duck);
+                    if (i == accent && age + j >= beat) continue;
+                    double sample = data[k] * levels[i] * gains[i] * (1 - squared * v.Duck);
+                    double u = (position + j) * v.Attack;
+                    if (u < 1) sample *= initial[i] + (1 - initial[i]) * u * u * (3 - 2 * u);
                     send += sample * v.Send;
                     left += sample * v.Left;
                     right += sample * v.Right;
