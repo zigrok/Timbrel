@@ -91,6 +91,9 @@ public sealed partial class AdaptiveScore
             var section = score.sections[score.active];
             var initial = entry[score.active];
             var gains = score.gains;
+            var lanes = voices;
+            var level = levels;
+            var target = targets;
             var data = score.current;
             int beat = score.FramesPerBeat;
             long until = score.requested != score.active ? score.due : score.anticipate;
@@ -103,28 +106,29 @@ public sealed partial class AdaptiveScore
             int accent = section.Accent;
             long age = score.Frame - score.entered;
             long position = score.position;
-            for (int i = 0; i < voices.Length; i++)
+            for (int i = 0; i < lanes.Length; i++)
             {
-                ref readonly var v = ref voices[i];
-                levels[i] = v.Level * section.Gains[i];
-                targets[i] = v.Min + v.Range * score.values[v.Control];
+                ref readonly var v = ref lanes[i];
+                level[i] = v.Level * section.Gains[i];
+                target[i] = v.Min + v.Range * score.values[v.Control];
             }
             for (int j = 0, k = 0; j < count; j++)
             {
                 double tail = 1 - (end - j) * releaseScale;
                 if (tail < 0) tail = 0;
                 double squared = tail * tail;
+                double local = position + j;
                 gate += (Math.Max(squared * (3 - 2 * tail), edge) - gate) * gateRate;
                 edge *= decay;
                 warmth += (bedLevel - warmth) * bedRate;
                 double left = 0, right = 0, send = 0;
-                for (int i = 0; i < voices.Length; i++, k++)
+                for (int i = 0; i < lanes.Length; i++, k++)
                 {
-                    ref readonly var v = ref voices[i];
-                    gains[i] = (float)(gains[i] + (targets[i] - gains[i]) * slew);
+                    ref readonly var v = ref lanes[i];
+                    gains[i] = (float)(gains[i] + (target[i] - gains[i]) * slew);
                     if (i == accent && age + j >= beat) continue;
-                    double sample = data[k] * levels[i] * gains[i] * (1 - squared * v.Duck);
-                    double u = (position + j) * v.Attack;
+                    double sample = data[k] * level[i] * gains[i] * (1 - squared * v.Duck);
+                    double u = local * v.Attack;
                     if (u < 1) sample *= initial[i] + (1 - initial[i]) * u * u * (3 - 2 * u);
                     send += sample * v.Send;
                     left += sample * v.Left;
@@ -149,6 +153,9 @@ public sealed partial class AdaptiveScore
             var section = score.sections[score.active];
             var initial = entry[score.active];
             var gains = score.gains;
+            var lanes = voices;
+            var level = levels;
+            var target = targets;
             var data = score.current;
             int beat = score.FramesPerBeat;
             long until = score.requested != score.active ? score.due : score.anticipate;
@@ -161,30 +168,31 @@ public sealed partial class AdaptiveScore
             int accent = section.Accent;
             long age = score.Frame - score.entered;
             long position = score.position;
-            for (int i = 0; i < voices.Length; i++)
+            for (int i = 0; i < lanes.Length; i++)
             {
-                ref readonly var v = ref voices[i];
-                levels[i] = v.Level * section.Gains[i];
-                targets[i] = v.Min + v.Range * score.values[v.Control];
+                ref readonly var v = ref lanes[i];
+                level[i] = v.Level * section.Gains[i];
+                target[i] = v.Min + v.Range * score.values[v.Control];
             }
             for (int j = 0, k = 0; j < count; j++)
             {
                 double tail = 1 - (end - j) * releaseScale;
                 if (tail < 0) tail = 0;
                 double squared = tail * tail;
+                double local = position + j;
                 gate += (Math.Max(squared * (3 - 2 * tail), edge) - gate) * gateRate;
                 edge *= decay;
                 warmth += (bedLevel - warmth) * bedRate;
                 double left = 0, right = 0, send = 0, sendR = 0;
-                for (int i = 0; i < voices.Length; i++)
+                for (int i = 0; i < lanes.Length; i++)
                 {
-                    ref readonly var v = ref voices[i];
-                    gains[i] = (float)(gains[i] + (targets[i] - gains[i]) * slew);
+                    ref readonly var v = ref lanes[i];
+                    gains[i] = (float)(gains[i] + (target[i] - gains[i]) * slew);
                     int start = k;
                     k += v.Channels;
                     if (i == accent && age + j >= beat) continue;
-                    double scale = levels[i] * gains[i] * (1 - squared * v.Duck);
-                    double u = (position + j) * v.Attack;
+                    double scale = level[i] * gains[i] * (1 - squared * v.Duck);
+                    double u = local * v.Attack;
                     if (u < 1) scale *= initial[i] + (1 - initial[i]) * u * u * (3 - 2 * u);
                     double x = data[start] * scale, y = data[k - 1] * scale;
                     send += x * v.Send;
