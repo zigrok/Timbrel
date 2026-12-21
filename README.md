@@ -79,8 +79,11 @@ at a time, with two blocks during a crossfade. It does synchronous reads.
  "sections":[{"name":"start","start":0,"beats":4,"quantize":4,"accent":-1,"gains":[1]}]}
 ```
 
-Store one signed 16-bit little-endian sample per layer per frame, in layer
-order. Use 1–16 lanes. Tempo is 60 × rate / framesPerBeat. Use an integral
+Version 1 stores a signed 16-bit little-endian sample per layer per frame.
+Version 2 declares `channels` (1 or 2) on each layer. Pack frames in layer
+order, left then right for stereo. Stereo pan is balance, with both sides
+at unity in the center. Release sends preserve independent channel signals
+before cross-feedback. Use 1–16 lanes. Tempo is 60 × rate / framesPerBeat. Use an integral
 beat length and align the source to this grid. Each named section loops
 its beat range from a zero-based start. Prepare seamless endpoints and
 leave headroom at maximum combined gain. An accent index plays that lane
@@ -95,7 +98,7 @@ produced samples, so account for the host's queued latency.
 
 ### Sustained transitions
 
-A v1 bank may opt into a different transition algorithm with a root
+Either bank version may opt into a different transition algorithm with a root
 `release` object. The default linear crossfade still applies to older banks.
 For example, a single layer in a single section could use
 

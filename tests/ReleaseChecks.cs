@@ -20,6 +20,23 @@ internal static class ReleaseChecks
         var raw = MemoryMarshal.AsBytes(samples.AsSpan()).ToArray();
         AdaptiveScore New(string text = json) => new(new MemoryStream(Encoding.UTF8.GetBytes(text)), new MemoryStream(raw));
         try { New(json.Replace("[0.5]", "[-1]")); throw new Exception("Invalid profile"); } catch (InvalidDataException) { }
+        var stereo = json.Replace("\"version\":1", "\"version\":2")
+            .Replace("\"pan\":0", "\"channels\":2,\"pan\":0");
+        var pair = new short[8000];
+        for (int i = 1500; i < 1900; i++) pair[2*i + 1] = 12000;
+        var right = new AdaptiveScore(new MemoryStream(Encoding.UTF8.GetBytes(stereo)),
+            new MemoryStream(MemoryMarshal.AsBytes(pair.AsSpan()).ToArray()));
+        var output = new short[4000];
+        right.Render(output);
+        Check(output[3200] == 0 && output[3201] > 2000);
+        right.Request("rest");
+        right.Render(output);
+        Check(output.All(x => x == 0)); // right delay is 1.25 beats, no early left echo
+        right.Render(output);
+        Check(output[200] == 0 && output[201] > 100);
+        right.Reset();
+        right.Render(output);
+        Check(output[201] == 0);
         var score = New();
         var first = new short[4000];
         score.Render(first);

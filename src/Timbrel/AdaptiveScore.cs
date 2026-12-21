@@ -7,7 +7,7 @@ namespace Timbrel;
 /// Render complete stereo frames on one thread. Pause by suspending pulls.</summary>
 public sealed partial class AdaptiveScore
 {
-    private sealed record Layer(string Name, int Control, float Min, float Max, float Left, float Right);
+    private sealed record Layer(string Name, int Control, float Min, float Max, float Left, float Right, int Channels);
     private sealed record Section(string Name, long Start, long Length, int Quantum, float[] Gains, int Accent);
     private readonly Stream pcm;
     private readonly Layer[] layers;
@@ -15,7 +15,7 @@ public sealed partial class AdaptiveScore
     private readonly string[] controls;
     private readonly float[] values, gains;
     private readonly short[] current, outgoing;
-    private readonly int fade;
+    private readonly int fade, width;
     private readonly float slew;
     private readonly ReleaseMixer? release;
     private long anticipate = long.MaxValue;
@@ -30,7 +30,7 @@ public sealed partial class AdaptiveScore
     public long SectionFrame => position;
     public int LayerCount => layers.Length;
 
-    /// <summary>Load a v1 manifest and seekable, frame-interleaved signed 16-bit LE lanes.</summary>
+    /// <summary>Load a mono v1 or mixed mono/stereo v2 manifest and seekable, frame-interleaved signed 16-bit LE lanes.</summary>
     public AdaptiveScore(Stream manifest, Stream samples)
     {
         if (!BitConverter.IsLittleEndian || !samples.CanSeek || !samples.CanRead)
@@ -43,7 +43,8 @@ public sealed partial class AdaptiveScore
             if (!ok) throw new InvalidDataException("Invalid score bank");
         }
         static string Name(JsonElement e) => e.GetProperty("name").GetString() ?? "";
-        Require(root.GetProperty("version").GetInt32() == 1);
+        int version = root.GetProperty("version").GetInt32();
+        Require(version is 1 or 2);
         SampleRate = root.GetProperty("rate").GetInt32();
         FramesPerBeat = root.GetProperty("framesPerBeat").GetInt32();
         BeatsPerBar = root.GetProperty("meter").GetInt32();
@@ -61,10 +62,13 @@ public sealed partial class AdaptiveScore
             int control = Array.IndexOf(controls, l.GetProperty("control").GetString());
             Require(control >= 0 && controls[control].Length > 0 && min is >= 0 and <= 1 &&
                 max is >= 0 and <= 1 && pan is >= -1 and <= 1 && Name(l).Length > 0);
-            return new Layer(Name(l), control, min, max, Math.Min(1, 1 - pan), Math.Min(1, 1 + pan));
+            int channels = l.TryGetProperty("channels", out var layout) ? layout.GetInt32() : version == 1 ? 1 : 0;
+            Require(channels >= 1 && channels <= version);
+            return new Layer(Name(l), control, min, max, Math.Min(1, 1 - pan), Math.Min(1, 1 + pan), channels);
         }).ToArray();
         Require(layers.Select(l => l.Name).Distinct().Count() == layers.Length);
-        int stride = layers.Length * 2;
+        width = layers.Sum(l => l.Channels);
+        int stride = width * 2;
         long frames = pcm.Length / stride;
         Require(pcm.Length % stride == 0 && frames == root.GetProperty("frames").GetInt64());
         var list = root.GetProperty("sections");
@@ -83,7 +87,7 @@ public sealed partial class AdaptiveScore
         }).ToArray();
         Require(sections.Select(s => s.Name).Distinct().Count() == sections.Length);
         gains = new float[layers.Length];
-        current = new short[1024 * layers.Length];
+        current = new short[1024 * width];
         outgoing = new short[current.Length];
         slew = 1 - MathF.Exp(-1f / (.06f * SampleRate));
         if (root.TryGetProperty("release", out var profile))
@@ -133,9 +137,9 @@ public sealed partial class AdaptiveScore
 
     private void Read(short[] block, long start, int count)
     {
-        long offset = start * layers.Length * 2;
+        long offset = start * width * 2;
         if (pcm.Position != offset) pcm.Position = offset;
-        pcm.ReadExactly(MemoryMarshal.AsBytes(block.AsSpan(0, count * layers.Length)));
+        pcm.ReadExactly(MemoryMarshal.AsBytes(block.AsSpan(0, count * width)));
     }
 
     public void Render(Span<short> stereo)
@@ -171,21 +175,23 @@ public sealed partial class AdaptiveScore
             {
                 float left = 0, right = 0;
                 float blend = (float)remaining / fade;
-                for (int i = 0; i < layers.Length; i++, k++)
+                for (int i = 0; i < layers.Length; i++)
                 {
                     var lane = layers[i];
                     float target = lane.Min + (lane.Max - lane.Min) * values[lane.Control];
                     gains[i] += (target - gains[i]) * slew;
-                    float sample = i == section.Accent && Frame + j - entered >= FramesPerBeat ? 0 :
-                        current[k] * section.Gains[i];
+                    float gain = i == section.Accent && Frame + j - entered >= FramesPerBeat ? 0 : section.Gains[i];
+                    int side = k + lane.Channels - 1;
+                    float a = current[k] * gain, b = current[side] * gain;
                     if (remaining > 0)
                     {
-                        float before = i == old.Accent ? 0 : outgoing[k] * old.Gains[i];
-                        sample += (before - sample) * blend;
+                        float before = i == old.Accent ? 0 : old.Gains[i];
+                        a += (outgoing[k] * before - a) * blend;
+                        b += (outgoing[side] * before - b) * blend;
                     }
-                    sample *= gains[i];
-                    left += sample * lane.Left;
-                    right += sample * lane.Right;
+                    left += a * gains[i] * lane.Left;
+                    right += b * gains[i] * lane.Right;
+                    k += lane.Channels;
                 }
                 stereo[j * 2] = (short)Math.Clamp(left, -32768, 32767);
                 stereo[j * 2 + 1] = (short)Math.Clamp(right, -32768, 32767);

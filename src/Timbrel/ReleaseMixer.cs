@@ -8,11 +8,11 @@ public sealed partial class AdaptiveScore
     private sealed class ReleaseMixer
     {
         private readonly struct Voice(double attack, double level, double duck, double send,
-            double left, double right, int control, double min, double range)
+            double left, double right, int control, double min, double range, int channels)
         {
             public readonly double Attack = attack, Level = level, Duck = duck, Send = send;
             public readonly double Left = left, Right = right, Min = min, Range = range;
-            public readonly int Control = control;
+            public readonly int Control = control, Channels = channels;
         }
 
         private readonly Voice[] voices;
@@ -21,7 +21,7 @@ public sealed partial class AdaptiveScore
         private readonly float[] delayL, delayR, tone;
         private readonly double slew, gateRate, bedRate, filter;
         private int l, r, phase;
-        private double history, gate, warmth;
+        private double history, historyR, gate, warmth;
 
         public ReleaseMixer(AdaptiveScore score, JsonElement profile)
         {
@@ -47,7 +47,7 @@ public sealed partial class AdaptiveScore
             for (int i = 0; i < n; i++)
             {
                 var lane = score.layers[i];
-                voices[i] = new(1 / (attack[i] * beat), level[i], duck[i], send[i], lane.Left, lane.Right, lane.Control, lane.Min, lane.Max - lane.Min);
+                voices[i] = new(1 / (attack[i] * beat), level[i], duck[i], send[i], lane.Left, lane.Right, lane.Control, lane.Min, lane.Max - lane.Min, lane.Channels);
             }
             double ratio = 32000d / score.SampleRate;
             slew = 1 - Math.Exp(-1d / (.21 * score.SampleRate));
@@ -70,13 +70,13 @@ public sealed partial class AdaptiveScore
             }
         }
 
-        public void Enter() => history = 0;
+        public void Enter() => history = historyR = 0;
 
         public void Reset()
         {
             Array.Clear(delayL);
             Array.Clear(delayR);
-            history = gate = warmth = 0;
+            history = historyR = gate = warmth = 0;
             l = r = phase = 0;
         }
 
@@ -111,23 +111,28 @@ public sealed partial class AdaptiveScore
                 gate += (Math.Max(squared * (3 - 2 * tail), edge) - gate) * gateRate;
                 edge *= decay;
                 warmth += (bedLevel - warmth) * bedRate;
-                double left = 0, right = 0, send = 0;
-                for (int i = 0; i < voices.Length; i++, k++)
+                double left = 0, right = 0, send = 0, sendR = 0;
+                for (int i = 0; i < voices.Length; i++)
                 {
                     ref readonly var v = ref voices[i];
                     gains[i] = (float)(gains[i] + (targets[i] - gains[i]) * slew);
+                    int start = k;
+                    k += v.Channels;
                     if (i == accent && age + j >= beat) continue;
-                    double sample = data[k] * levels[i] * gains[i] * (1 - squared * v.Duck);
+                    double scale = levels[i] * gains[i] * (1 - squared * v.Duck);
                     double u = (position + j) * v.Attack;
-                    if (u < 1) sample *= initial[i] + (1 - initial[i]) * u * u * (3 - 2 * u);
-                    send += sample * v.Send;
-                    left += sample * v.Left;
-                    right += sample * v.Right;
+                    if (u < 1) scale *= initial[i] + (1 - initial[i]) * u * u * (3 - 2 * u);
+                    double x = data[start] * scale, y = data[k - 1] * scale;
+                    send += x * v.Send;
+                    sendR += y * v.Send;
+                    left += x * v.Left;
+                    right += y * v.Right;
                 }
                 float a = delayL[l], b = delayR[r];
                 history += filter * (send - history);
+                historyR += filter * (sendR - historyR);
                 delayL[l] = (float)(history + b * .39);
-                delayR[r] = (float)(history + a * .43);
+                delayR[r] = (float)(historyR + a * .43);
                 double wet = .2 + .22 * gate;
                 double sustain = tone[phase] * warmth * (.27 + 1.34 * gate);
                 output[j * 2] = (short)Math.Clamp(left + sustain + wet * a, -32768, 32767);
