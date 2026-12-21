@@ -82,17 +82,70 @@ public sealed partial class AdaptiveScore
 
         public void Mix(AdaptiveScore score, Span<short> output, int count)
         {
-            if (score.width == voices.Length) MixBlock<Mono>(score, output, count);
-            else MixBlock<Stereo>(score, output, count);
+            if (score.width == voices.Length) MixMono(score, output, count);
+            else MixStereo(score, output, count);
         }
 
-        // Specialize once per block so mono scores retain the single-read loop.
-        private readonly struct Mono { }
-        private readonly struct Stereo { }
-
-        private void MixBlock<T>(AdaptiveScore score, Span<short> output, int count) where T : struct
+        private void MixMono(AdaptiveScore score, Span<short> output, int count)
         {
-            bool mono = typeof(T) == typeof(Mono);
+            var section = score.sections[score.active];
+            var initial = entry[score.active];
+            var gains = score.gains;
+            var data = score.current;
+            int beat = score.FramesPerBeat;
+            long until = score.requested != score.active ? score.due : score.anticipate;
+            long end = section.Length - score.position;
+            if (until > score.Frame) end = Math.Min(end, until - score.Frame);
+            double decay = Math.Exp(-1 / (beat * 1.25));
+            double edge = Math.Exp(-score.position / (beat * 1.25));
+            double releaseScale = 1 / (beat * 1.6);
+            double bedLevel = bed[score.active];
+            int accent = section.Accent;
+            long age = score.Frame - score.entered;
+            long position = score.position;
+            for (int i = 0; i < voices.Length; i++)
+            {
+                ref readonly var v = ref voices[i];
+                levels[i] = v.Level * section.Gains[i];
+                targets[i] = v.Min + v.Range * score.values[v.Control];
+            }
+            for (int j = 0, k = 0; j < count; j++)
+            {
+                double tail = 1 - (end - j) * releaseScale;
+                if (tail < 0) tail = 0;
+                double squared = tail * tail;
+                gate += (Math.Max(squared * (3 - 2 * tail), edge) - gate) * gateRate;
+                edge *= decay;
+                warmth += (bedLevel - warmth) * bedRate;
+                double left = 0, right = 0, send = 0;
+                for (int i = 0; i < voices.Length; i++, k++)
+                {
+                    ref readonly var v = ref voices[i];
+                    gains[i] = (float)(gains[i] + (targets[i] - gains[i]) * slew);
+                    if (i == accent && age + j >= beat) continue;
+                    double sample = data[k] * levels[i] * gains[i] * (1 - squared * v.Duck);
+                    double u = (position + j) * v.Attack;
+                    if (u < 1) sample *= initial[i] + (1 - initial[i]) * u * u * (3 - 2 * u);
+                    send += sample * v.Send;
+                    left += sample * v.Left;
+                    right += sample * v.Right;
+                }
+                float a = delayL[l], b = delayR[r];
+                history += filter * (send - history);
+                delayL[l] = (float)(history + b * .39);
+                delayR[r] = (float)(history + a * .43);
+                double wet = .2 + .22 * gate;
+                double sustain = tone[phase] * warmth * (.27 + 1.34 * gate);
+                output[j * 2] = (short)Math.Clamp(left + sustain + wet * a, -32768, 32767);
+                output[j * 2 + 1] = (short)Math.Clamp(right + sustain + wet * b, -32768, 32767);
+                if (++l == delayL.Length) l = 0;
+                if (++r == delayR.Length) r = 0;
+                if (++phase == tone.Length) phase = 0;
+            }
+        }
+
+        private void MixStereo(AdaptiveScore score, Span<short> output, int count)
+        {
             var section = score.sections[score.active];
             var initial = entry[score.active];
             var gains = score.gains;
@@ -128,22 +181,22 @@ public sealed partial class AdaptiveScore
                     ref readonly var v = ref voices[i];
                     gains[i] = (float)(gains[i] + (targets[i] - gains[i]) * slew);
                     int start = k;
-                    k += mono ? 1 : v.Channels;
+                    k += v.Channels;
                     if (i == accent && age + j >= beat) continue;
                     double scale = levels[i] * gains[i] * (1 - squared * v.Duck);
                     double u = (position + j) * v.Attack;
                     if (u < 1) scale *= initial[i] + (1 - initial[i]) * u * u * (3 - 2 * u);
-                    double x = data[start] * scale, y = mono ? x : data[k - 1] * scale;
+                    double x = data[start] * scale, y = data[k - 1] * scale;
                     send += x * v.Send;
-                    if (!mono) sendR += y * v.Send;
+                    sendR += y * v.Send;
                     left += x * v.Left;
                     right += y * v.Right;
                 }
                 float a = delayL[l], b = delayR[r];
                 history += filter * (send - history);
-                if (!mono) historyR += filter * (sendR - historyR);
+                historyR += filter * (sendR - historyR);
                 delayL[l] = (float)(history + b * .39);
-                delayR[r] = (float)((mono ? history : historyR) + a * .43);
+                delayR[r] = (float)(historyR + a * .43);
                 double wet = .2 + .22 * gate;
                 double sustain = tone[phase] * warmth * (.27 + 1.34 * gate);
                 output[j * 2] = (short)Math.Clamp(left + sustain + wet * a, -32768, 32767);
