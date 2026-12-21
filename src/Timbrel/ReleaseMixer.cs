@@ -82,6 +82,17 @@ public sealed partial class AdaptiveScore
 
         public void Mix(AdaptiveScore score, Span<short> output, int count)
         {
+            if (score.width == voices.Length) MixBlock<Mono>(score, output, count);
+            else MixBlock<Stereo>(score, output, count);
+        }
+
+        // Specialize once per block so mono scores retain the single-read loop.
+        private readonly struct Mono { }
+        private readonly struct Stereo { }
+
+        private void MixBlock<T>(AdaptiveScore score, Span<short> output, int count) where T : struct
+        {
+            bool mono = typeof(T) == typeof(Mono);
             var section = score.sections[score.active];
             var initial = entry[score.active];
             var gains = score.gains;
@@ -117,22 +128,22 @@ public sealed partial class AdaptiveScore
                     ref readonly var v = ref voices[i];
                     gains[i] = (float)(gains[i] + (targets[i] - gains[i]) * slew);
                     int start = k;
-                    k += v.Channels;
+                    k += mono ? 1 : v.Channels;
                     if (i == accent && age + j >= beat) continue;
                     double scale = levels[i] * gains[i] * (1 - squared * v.Duck);
                     double u = (position + j) * v.Attack;
                     if (u < 1) scale *= initial[i] + (1 - initial[i]) * u * u * (3 - 2 * u);
-                    double x = data[start] * scale, y = data[k - 1] * scale;
+                    double x = data[start] * scale, y = mono ? x : data[k - 1] * scale;
                     send += x * v.Send;
-                    sendR += y * v.Send;
+                    if (!mono) sendR += y * v.Send;
                     left += x * v.Left;
                     right += y * v.Right;
                 }
                 float a = delayL[l], b = delayR[r];
                 history += filter * (send - history);
-                historyR += filter * (sendR - historyR);
+                if (!mono) historyR += filter * (sendR - historyR);
                 delayL[l] = (float)(history + b * .39);
-                delayR[r] = (float)(historyR + a * .43);
+                delayR[r] = (float)((mono ? history : historyR) + a * .43);
                 double wet = .2 + .22 * gate;
                 double sustain = tone[phase] * warmth * (.27 + 1.34 * gate);
                 output[j * 2] = (short)Math.Clamp(left + sustain + wet * a, -32768, 32767);
